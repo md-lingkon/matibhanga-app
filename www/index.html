@@ -217,6 +217,7 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
       <button class="tile" data-open="attendance" style="font:inherit;color:inherit"><div class="ic">✅</div><b>ক্লাস হাজিরা</b><span>শিক্ষার্থী হাজিরা পোর্টাল</span></button>
       <button class="tile" data-open="students" style="font:inherit;color:inherit"><div class="ic">👨‍🎓</div><b>শিক্ষার্থী তালিকা</b><span>তালিকা দেখুন</span></button>
       <button class="tile" data-open="offline" style="font:inherit;color:inherit;grid-column:1/-1"><div class="ic">📴</div><b>অফলাইন রেজাল্ট</b><span>ইন্টারনেট ছাড়াও দেখা যাবে</span></button>
+      <button class="tile" data-go="essential" style="font:inherit;color:inherit;grid-column:1/-1"><div class="ic">🔗</div><b>Essential Link</b><span>প্রয়োজনীয় সকল লিংক এক জায়গায়</span></button>
     </div>
 
     <h3 class="sec">কলেজ পরিচিতি ও অন্যান্য</h3>
@@ -264,6 +265,13 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
       <button class="row" data-open="examroutine"><div class="ic">🛠️</div><div class="t"><b>Exam Routine Creator</b><span>পরীক্ষার রুটিন তৈরি</span></div><span class="go">›</span></button>
       <button class="row" data-open="assessment"><div class="ic">📑</div><div class="t"><b>Subject Based Assessment Sheet</b><span>পরীক্ষার মূল্যায়ন শিট</span></div><span class="go">›</span></button>
     </div>
+  </section>
+
+  <!-- ESSENTIAL LINK -->
+  <section class="view" id="essential">
+    <div class="list" id="essList"></div>
+    <div class="note" id="essStatus"></div>
+    <div style="text-align:center"><button class="btn ghost" id="essRefresh" type="button">🔄 রিফ্রেশ</button></div>
   </section>
 
   <!-- CONTACT -->
@@ -342,11 +350,12 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
     assessment:   {t:"Subject Based Assessment Sheet", u:GAS+"AKfycbxqNHsEsgWS9dIJdPQxZz3-n_h7EHg6jxM58gJqY74CI_MXwJ9TJL2IdX4bBMuKwI4/exec"},
     offline:      {t:"অফলাইন রেজাল্ট", u:"offline-result.html", ext:true}
   };
-  var TITLES = {home:"মাটিভাঙ্গা ডিগ্রি কলেজ", results:"পরীক্ষার রেজাল্ট", classes:"ক্লাস ও শিক্ষার্থী", staff:"শিক্ষক ও কর্মচারী", contact:"যোগাযোগ"};
+  var TITLES = {home:"মাটিভাঙ্গা ডিগ্রি কলেজ", results:"পরীক্ষার রেজাল্ট", classes:"ক্লাস ও শিক্ষার্থী", staff:"শিক্ষক ও কর্মচারী", contact:"যোগাযোগ", essential:"Essential Link"};
 
   var $ = function(s){return document.querySelector(s)};
   var $$ = function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
   var current = "home";
+  var essReady = false;
 
   function show(tab){
     current = tab;
@@ -356,6 +365,7 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
     $("#backBtn").style.display = tab==="home" ? "none" : "block";
     $(".topbar .logo").style.display = tab==="home" ? "grid" : "none";
     window.scrollTo(0,0);
+    if(tab==="essential" && essReady) syncEssential(false);
   }
 
   // Viewer
@@ -415,9 +425,10 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
   });
 
   document.addEventListener("click", function(e){
-    var el = e.target.closest("[data-open],[data-go],[data-tab],[data-share]");
+    var el = e.target.closest("[data-open],[data-go],[data-tab],[data-share],[data-ext]");
     if(!el) return;
     if(el.dataset.share) shareApp();
+    else if(el.dataset.ext !== undefined){ var xl = ess[+el.dataset.ext]; if(xl) openExternal(xl.u); }
     else if(el.dataset.open) openLink(el.dataset.open);
     else if(el.dataset.go) show(el.dataset.go);
     else if(el.dataset.tab) show(el.dataset.tab);
@@ -537,6 +548,118 @@ nav button.active .i{box-shadow:0 0 0 3px var(--gold),0 1px 4px rgba(0,0,0,.25)}
     }catch(e){ setSync("ব্যর্থ — " + String((e && e.message) || e).slice(0,60)); }
   }
   syncLinks();
+
+  // ====== Essential Link ======
+  // অফিসিয়াল সাইটের "Essential Link" পেজের সব বাটন এখানে দেখায়। সাইটে নতুন বাটন/লিংক যোগ করলে অ্যাপ খোলার পর (বা রিফ্রেশে) নিজে যোগ হবে।
+  var ESS_URL = SITE + "essential-link";
+  var ESS_DEFAULT = [
+    {t:"ক্লাস রুটিন", u:"https://sites.google.com/view/matibhangadegreecollege/class-routine"},
+    {t:"শিক্ষার্থী তালিকা", u:"https://script.google.com/macros/s/AKfycbz1OTnK9D3PzpRFsOoTcmX1cRiU4vqIOcoZmGMlyp8xwZaA0ZXNYKEDHb8HEHH3VSVyJg/exec?page=students"},
+    {t:"শিক্ষার্থী হাজিরা", u:"https://sites.google.com/view/matibhangadegreecollege/class-attendance"},
+    {t:"মোবাইল এপ্লিকেশন", u:"https://www.appcreator24.com/app3779000-7pz4fl"},
+    {t:"সকল অভ্যন্তরীণ পরীক্ষার রেজাল্ট", u:"https://sites.google.com/view/matibhangadegreecollege/home"},
+    {t:"সকল টিউটোরিয়াল পরীক্ষার রেজাল্ট", u:"https://sites.google.com/view/matibhangadegreecollege/class-tutorial"},
+    {t:"শিক্ষক ও কর্মচারীর তালিকা (মোবাইল)", u:"https://sites.google.com/view/matibhangadegreecollege/teachers-and-staff"},
+    {t:"শিক্ষক ও কর্মচারীর QR", u:GAS+"AKfycbxHYDX4W0IyD5WXOqXSu5Gb9YwUCOnsshgETW4cbfca0n7X7Ll8ho3cDN4ylIeq4erf/exec"},
+    {t:"অটো ভাউচার জেনারেট (শিক্ষকদের জন্য)", u:GAS+"AKfycbwLT48GGCKy6bFoHeJRvwjrsKSu3wjFP8KeG_WiNeZdIg5ANyJN3a4vfUADgQ7IgMer/exec"},
+    {t:"Exam Routine Creator", u:GAS+"AKfycbzjGkFtmTD9NJrClQVGj4Hm4ngJzjjxnsQu6OWbfL4v5zKj96P69dDhyZeTCOTbr9He/exec"},
+    {t:"Subject Based Assessment Sheet (Exam)", u:GAS+"AKfycbyIFUISNnt-OwTj9cwJVBalWvTpmpF1GTJjuYNrX7jVUfO6KJ0LhjooFYxqBTk_r7Bn/exec"},
+    {t:"Question Create (Exam)", u:GAS+"AKfycbybKgYFj0ptU54kmXc59hXrLZXV7mPOMOqrROiXMBGguGbfYUQ5wMORzb8ZSaC1UzNB/exec"}
+  ];
+  var ess = ESS_DEFAULT.slice(), essLast = 0;
+  try{ var ec = JSON.parse(localStorage.getItem("essCache") || "null"); if(ec && ec.length) ess = ec; }catch(e){}
+
+  function essIcon(t, u){
+    if(/qr/i.test(t)) return "🔳";
+    if(/exam routine/i.test(t)) return "🛠️";
+    if(/assessment/i.test(t)) return "📑";
+    if(/question|প্রশ্ন/i.test(t)) return "📝";
+    if(/ভাউচার/.test(t)) return "🧾";
+    if(/মোবাইল|app/i.test(t)) return "📱";
+    if(/হাজিরা/.test(t)) return "✅";
+    if(/রুটিন/.test(t)) return "🗓️";
+    if(/টিউটোরিয়াল/.test(t)) return "📚";
+    if(/রেজাল্ট|result/i.test(t)) return "📊";
+    if(/শিক্ষার্থী/.test(t)) return "👨‍🎓";
+    if(/শিক্ষক|কর্মচারী/.test(t)) return "👩‍🏫";
+    if(/facebook|ফেসবুক/i.test(t) || /facebook\.com/.test(u)) return "📘";
+    if(/youtube|youtu\.be/i.test(u)) return "▶️";
+    return "🔗";
+  }
+  function essSub(u){
+    try{
+      var h = new URL(u).hostname;
+      if(h === "script.google.com") return "পোর্টাল";
+      if(h === "sites.google.com") return "অফিশিয়াল সাইট";
+      return h.replace(/^www\./, "");
+    }catch(e){ return ""; }
+  }
+  function renderEss(){
+    var box = $("#essList"); if(!box) return;
+    box.innerHTML = "";
+    ess.forEach(function(l, i){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "row"; b.setAttribute("data-ext", i);
+      var ic = document.createElement("div"); ic.className = "ic"; ic.textContent = essIcon(l.t, l.u);
+      var tx = document.createElement("div"); tx.className = "t";
+      var bb = document.createElement("b"); bb.textContent = l.t;
+      var sp = document.createElement("span"); sp.textContent = essSub(l.u);
+      tx.appendChild(bb); tx.appendChild(sp);
+      var go = document.createElement("span"); go.className = "go"; go.textContent = "›";
+      b.appendChild(ic); b.appendChild(tx); b.appendChild(go);
+      box.appendChild(b);
+    });
+  }
+  // সাইটের মেনু/হেডার/ফুটার বাদ দিয়ে শুধু পেজের বাটন-লিংকগুলো নেয়
+  function parseEssential(html){
+    var doc = new DOMParser().parseFromString(html, "text/html");
+    var NAVT = /^(home|essential link|admit card panel|class tutorial|class routine|class attendance|exam result|teachers and staff|contact|more|matibhanga degree college)$/i;
+    var out = [], seen = {};
+    Array.prototype.forEach.call(doc.querySelectorAll("a[href]"), function(a){
+      if(a.closest("nav,header,footer,[role=navigation],[role=banner],[role=contentinfo]")) return;
+      var raw = a.getAttribute("href") || "";
+      if(!raw || raw.charAt(0) === "#" || /^(javascript|mailto|tel):/i.test(raw)) return;
+      var u = unwrapUrl(raw);
+      if(!/^https?:\/\//.test(u)) return;
+      var t = (a.textContent || "").replace(/\s+/g, " ").trim();
+      if(!t || NAVT.test(t) || /^(skip to|report abuse|google sites|search this site)/i.test(t)) return;
+      var key = t + "|" + u;
+      if(seen[key]) return; seen[key] = 1;
+      out.push({t:t, u:u});
+    });
+    return out;
+  }
+  function syncEssential(force){
+    var st = $("#essStatus");
+    function note(m){ if(st){ var d = new Date(); st.textContent = m + " · " + d.toLocaleDateString("bn-BD") + " " + d.toLocaleTimeString("bn-BD"); } }
+    try{
+      if(!isNative()){ if(st) st.textContent = "নতুন লিংক অটো-সিঙ্ক শুধু APK অ্যাপে চলে"; return; }
+      if(!navigator.onLine){ note("ইন্টারনেট নেই (সংরক্ষিত তালিকা দেখানো হচ্ছে)"); return; }
+      if(!window.fetch || !window.DOMParser) return;
+      if(!force && Date.now() - essLast < 30000) return;
+      essLast = Date.now();
+      if(st) st.textContent = "⏳ নতুন লিংক খোঁজা হচ্ছে…";
+      fetch(ESS_URL, {cache:"no-store"})
+        .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+        .then(function(h){
+          var l = parseEssential(h);
+          if(l.length){
+            ess = l;
+            try{ localStorage.setItem("essCache", JSON.stringify(l)); }catch(e){}
+            renderEss();
+            note(l.length + " টি লিংক সিঙ্ক হয়েছে");
+          }else{
+            note("পেজে লিংক পাওয়া যায়নি (আগের তালিকা)");
+          }
+        })
+        .catch(function(e){ note("সিঙ্ক ব্যর্থ — " + String((e && e.message) || e).slice(0,40)); });
+    }catch(e){ note("সিঙ্ক ব্যর্থ"); }
+  }
+  var essBtn = $("#essRefresh"); if(essBtn) essBtn.onclick = function(){ syncEssential(true); };
+  renderEss();
+  essReady = true;
+  if(current === "essential") syncEssential(false);
+  setTimeout(function(){ syncEssential(false); }, 1500);
 
   // ====== আপডেট নোটিশ ======
   // APP_BUILD: GitHub build-এর সময় নিজে নিজে বসে যায় (হাতে বদলাবেন না)
